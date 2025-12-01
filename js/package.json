@@ -1,0 +1,64 @@
+{
+  "name": "@mzattahri/srp",
+  "version": "3.0.0",
+  "private": false,
+  "description": "RFC-compliant SRP client/server implementation.",
+  "keywords": [
+    "pake",
+    "srp",
+    "security"
+  ],
+  "homepage": "https://github.com/mzattahri/srp#readme",
+  "bugs": {
+    "url": "https://github.com/mzattahri/srp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mzattahri/srp.git"
+  },
+  "license": "MIT",
+  "author": "MZA <mz@attahri.com>",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "dist/**/*.d.ts.map",
+    "LICENSE",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "fmt": "prettier -w src/",
+    "lint": "eslint src/",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "@typescript-eslint/eslint-plugin": "^8.40.0",
+    "@typescript-eslint/parser": "^8.40.0",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.3",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.2",
+    "vitest": "^4.0.14"
+  },
+  "dependencies": {
+    "bigint-mod-arith": "^3.3.1"
+  }
+}

@@ -2,6 +2,7 @@ package srp
 
 import (
 	"errors"
+	"fmt"
 	"math/big"
 )
 
@@ -34,12 +35,12 @@ func (c *Client) SetB(public []byte) error {
 
 	k, err := computeLittleK(c.params)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'k' value: %w", err)
 	}
 
 	u, err := computeLittleU(c.params, c.xA, B)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'u' value: %w", err)
 	}
 	if u.Cmp(bigZero) == 0 {
 		return errors.New("invalid u value")
@@ -47,19 +48,19 @@ func (c *Client) SetB(public []byte) error {
 
 	S, err := computeClientS(c.params, k, c.x, u, B, c.a)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'S' value: %w", err)
 	}
 
 	K := c.params.hashBytes(S.Bytes())
 
 	M1, err := computeM1(c.params, c.username, c.salt, c.xA, B, K)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'M1' value: %w", err)
 	}
 
 	M2, err := computeM2(c.params, c.xA, M1, K)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'M2' value: %w", err)
 	}
 
 	c.xB = B
@@ -101,13 +102,27 @@ func (c *Client) SessionKey() ([]byte, error) {
 		return nil, ErrClientNotReady
 	}
 
-	h := c.params.Hash.New()
-	digest := h.Sum(c.xK)[:h.Size()]
-	return digest, nil
+	return c.xK, nil
 }
 
 // NewClient a new SRP client instance.
 func NewClient(params *Params, username, password string, salt []byte) (*Client, error) {
+	if username == "" {
+		return nil, errors.New("username cannot be empty")
+	}
+	if len(username) > MaxUsernameLength {
+		return nil, fmt.Errorf("username exceeds maximum length of %d bytes", MaxUsernameLength)
+	}
+	if password == "" {
+		return nil, errors.New("password cannot be empty")
+	}
+	if len(password) > MaxPasswordLength {
+		return nil, fmt.Errorf("password exceeds maximum length of %d bytes", MaxPasswordLength)
+	}
+	if len(salt) < MinSaltLength {
+		return nil, fmt.Errorf("salt must be at least %d bytes", MinSaltLength)
+	}
+
 	x, err := params.KDF(NFKD(username), NFKD(password), salt)
 	if err != nil {
 		return nil, err
@@ -134,11 +149,27 @@ func NewClient(params *Params, username, password string, salt []byte) (*Client,
 // over a secure connection (TLS), and stored in a secure
 // persistent-storage (e.g. database).
 func ComputeVerifier(params *Params, username, password string, salt []byte) (Triplet, error) {
+	if username == "" {
+		return nil, errors.New("username cannot be empty")
+	}
+	if len(username) > MaxUsernameLength {
+		return nil, fmt.Errorf("username exceeds maximum length of %d bytes", MaxUsernameLength)
+	}
+	if password == "" {
+		return nil, errors.New("password cannot be empty")
+	}
+	if len(password) > MaxPasswordLength {
+		return nil, fmt.Errorf("password exceeds maximum length of %d bytes", MaxPasswordLength)
+	}
+	if len(salt) < MinSaltLength {
+		return nil, fmt.Errorf("salt must be at least %d bytes", MinSaltLength)
+	}
+
 	x, err := params.KDF(NFKD(username), NFKD(password), salt)
 	if err != nil {
 		return nil, err
 	}
 
 	v := new(big.Int).Exp(params.Group.Generator, new(big.Int).SetBytes(x), params.Group.N)
-	return NewTriplet(username, salt, v.Bytes()), nil
+	return NewTriplet(username, salt, v.Bytes())
 }

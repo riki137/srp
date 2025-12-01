@@ -2,9 +2,9 @@ package srp
 
 import (
 	"crypto"
-	"fmt"
-
 	"errors"
+	"io"
+	"log/slog"
 	"math/big"
 	"strings"
 
@@ -60,7 +60,7 @@ func mustParseHex(parts ...string) *big.Int {
 
 // RFC5054KDF is the [KDF] defined in [RFC5054].
 //
-// 	x = SHA(s | SHA(U | ":" | p))
+//	x = SHA(s | SHA(U | ":" | p))
 //
 // Deprecated: This KDF function is only provided for compatibility
 // with [RFC5054] and for testing purposes. It is not recommended
@@ -74,7 +74,15 @@ func mustParseHex(parts ...string) *big.Int {
 // [PBKDF2]: https://pkg.go.dev/golang.org/x/crypto/pbkdf2
 func RFC5054KDF(username, password string, salt []byte) ([]byte, error) {
 	h := crypto.SHA1.New()
-	h.Write([]byte(fmt.Sprintf("%s:%s", username, password)))
+	if _, err := io.WriteString(h, username); err != nil {
+		slog.Error("failed to write username to hash", "error", err)
+	}
+	if _, err := io.WriteString(h, ":"); err != nil {
+		slog.Error("failed to write separator to hash", "error", err)
+	}
+	if _, err := io.WriteString(h, password); err != nil {
+		slog.Error("failed to write password to hash", "error", err)
+	}
 	digest := h.Sum(nil)[:h.Size()]
 
 	h.Reset()
@@ -88,26 +96,26 @@ func RFC5054KDF(username, password string, salt []byte) ([]byte, error) {
 // key derivation function that a client and server
 // jointly agreed to use.
 //
-//   import (
-//     "runtime"
-//     "github.com/posterity/srp"
-//   	 "golang.org/x/crypto/argon2"
+//	  import (
+//	    "runtime"
+//	    "github.com/posterity/srp"
+//	  	 "golang.org/x/crypto/argon2"
 //
-//   	 _ "crypto/sha256"
-// 	 )
+//	  	 _ "crypto/sha256"
+//		 )
 //
-// 	 func KDFArgon2(username, password string, salt []byte) ([]byte, error) {
-//   	 p := []byte(username + ":" + password)
-//   	 key := argon2.IDKey(p, salt, 3, 256 * 1048576, runtime.NumCPU(), 32)
-//   	 return key, nil
-// 	 }
+//		 func KDFArgon2(username, password string, salt []byte) ([]byte, error) {
+//	  	 p := []byte(username + ":" + password)
+//	  	 key := argon2.IDKey(p, salt, 3, 256 * 1048576, runtime.NumCPU(), 32)
+//	  	 return key, nil
+//		 }
 //
-// 	 var params = &srp.Params{
-//   	 Name: "DH16–SHA256–Argon2",
-//   	 Group: srp.RFC5054Group4096,
-//   	 Hash: crypto.SHA256,
-//   	 KDF: KDFArgon2,
-// 	 }
+//		 var params = &srp.Params{
+//	  	 Name: "DH16–SHA256–Argon2",
+//	  	 Group: srp.RFC5054Group4096,
+//	  	 Hash: crypto.SHA256,
+//	  	 KDF: KDFArgon2,
+//		 }
 type Params struct {
 	Name  string
 	Group *Group
@@ -135,7 +143,7 @@ type Group struct {
 	ExponentSize int
 }
 
-// Diffie-Hellman group 2.
+// RFC5054Group1024 is Diffie-Hellman group 2.
 //
 // Deprecated: This group is not recommended
 // for production-use.
@@ -146,7 +154,7 @@ var RFC5054Group1024 = &Group{
 	ExponentSize: 32,
 }
 
-// Diffie-Hellman group 5.
+// RFC5054Group1536 is Diffie-Hellman group 5.
 //
 // Deprecated: This group is not recommended
 // for production-use.

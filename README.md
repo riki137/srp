@@ -1,12 +1,15 @@
-[![GoDoc reference](https://img.shields.io/badge/godoc-reference-blue.svg)](https://pkg.go.dev/code.posterity.life/srp/v2)
+[![GoDoc](https://img.shields.io/badge/godoc-reference-blue.svg)](https://pkg.go.dev/mz.attahri.com/code/srp/v3)
+[![npm](https://img.shields.io/npm/v/@mzattahri/srp)](https://www.npmjs.com/package/@mzattahri/srp)
+[![Lint](https://github.com/mzattahri/srp/actions/workflows/lint.yml/badge.svg)](https://github.com/mzattahri/srp/actions/workflows/lint.yml)
+[![Test](https://github.com/mzattahri/srp/actions/workflows/test.yml/badge.svg)](https://github.com/mzattahri/srp/actions/workflows/test.yml)
 
 ```golang
-go get code.posterity.life/srp/v2@latest
+go get mz.attahri.com/code/srp/v3@latest
 ```
 
 # Secure Remote Password
 
-Package srp is a Go implementation of
+Package `srp` is a Go implementation of
 [Secure Remote Password](https://en.wikipedia.org/wiki/Secure_Remote_Password_protocol)
 protocol as defined by [RFC 2945](https://tools.ietf.org/html/rfc2945) and
 [RFC 5054](https://tools.ietf.org/html/rfc5054).
@@ -19,9 +22,8 @@ protocol as defined by [RFC 2945](https://tools.ietf.org/html/rfc2945) and
 
 SRP is used by leading privacy-conscious companies such as
 [Apple](https://support.apple.com/guide/security/escrow-security-for-icloud-keychain-sec3e341e75d/web),
-[1Password](https://blog.1password.com/developers-how-we-use-srp-and-you-can-too/),
-[ProtonMail](https://protonmail.com/blog/cryptographic-architecture-response/),
-and yours truly.
+[1Password](https://blog.1password.com/developers-how-we-use-srp-and-you-can-too/), and
+[ProtonMail](https://protonmail.com/blog/cryptographic-architecture-response/).
 
 ## Protocol
 
@@ -64,8 +66,10 @@ The example below shows the DH group 16 used in conjunction with `SHA256` and
 
 ```golang
 import (
+  "crypto"
   "runtime"
-  "github.com/posterity/srp"
+
+  "mz.attahri.com/code/srp/v2"
   "golang.org/x/crypto/argon2"
 
   _ "crypto/sha256"
@@ -215,7 +219,7 @@ before it computes and shares its own (`M2`).
 var (
   triplet srp.Triplet                             // Retrieved from the server
 )
-server, err := srp.NewServer(params, username, password, salt)
+server, err := srp.NewServer(params, username, salt, verifier)
 if err != nil {
   log.Fatal(err)
 }
@@ -227,7 +231,7 @@ to configure it on the server.
 ```go
 var A []byte // received from the client
 
-if err := server.setA(A); err != nil {
+if err := server.SetA(A); err != nil {
   log.Fatal("error configuring A: %v", err)
 }
 ```
@@ -286,15 +290,36 @@ if err != nil {
 // locally.
 ```
 
+#### State Serialization (Stateless Architectures)
+
+If you're using a stateless architecture (e.g., REST), the state of a `Server`
+can be saved and restored using `Save()` and `RestoreServer()` respectively.
+
+```go
+// Save server state between requests
+state, err := server.Save()
+if err != nil {
+  log.Fatal(err)
+}
+// Store state securely (encrypted!) between requests
+
+// Later, restore the server
+server, err := srp.RestoreServer(params, state)
+if err != nil {
+  log.Fatal(err)
+}
+```
+
+**WARNING**: The server state contains sensitive cryptographic material including
+the user's verifier. It MUST be encrypted before storage or transmission.
+
 ## Implementation
 
 SRP is protocol-agnostic and can be implemented on top of any existing
 client/server architecture.
 
-At Posterity, we use a custom websocket protocol, but a simple HTTP API would
-be equally suitable. In any case, the process can usually be completed in
-two round-trips, excluding the request needed to retrieve the `salt` value
-of the user:
+The process can usually be completed in two round-trips, excluding the
+request needed to retrieve the `salt` value of the user:
 
 ```plain
 (Client) 👧🏼  ---------→ A
@@ -305,11 +330,6 @@ of the user:
 
 ```
 
-If you're using a stateless architecture (e.g. REST), the state of a `Server`
-can be saved and restored using `Server.Save` and `RestoreServer` respectively.
-Bear in mind that a `Server`'s internal state contains the user's `verifier`,
-and should therefore be handled appropriately.
-
 A secure connection between the client and the server is a necessity,
 especially when the client first needs to send their `verifier` to the server.
 
@@ -319,16 +339,9 @@ SRP defines a way for the client and the server to independently compute a
 strong but ephemeral encryption key which they can use to secure their
 communications during a session.
 
-At Posterity, we use
-[Encrypted-Content-Encoding for HTTP](https://github.com/posterity/ece) to set
-that in motion, using the shared key to encrypt all client-server exchanges
-with AES-256-GCM after login.
+The `SessionKey()` method returns the shared secret that can be used with
+AES-256-GCM to encrypt all client-server exchanges after login.
 
 ## Contributions
 
 Contributions are welcome via Pull Requests.
-
-## About us
-
-What if you're hit by a bus tomorrow? [Posterity](https://posterity.life) helps
-you make a plan in the event something happens to you.

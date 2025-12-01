@@ -3,7 +3,7 @@
 //
 // [RFC5054]: https://datatracker.ietf.org/doc/html/rfc5054
 // [RFC2945]: https://datatracker.ietf.org/doc/html/rfc2945
-package srp // code.posterity.life/srp
+package srp // mohamed.attahri.com/srp
 
 import (
 	"crypto/rand"
@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
 )
 
@@ -24,12 +25,35 @@ const minEphemeralKeySize = 32
 
 // SaltLength represents the default length
 // for a salt created with NewSalt.
-const SaltLength = 12
+const SaltLength = 16
 
-// NewSalt returns a new random salt
+// MinSaltLength represents the minimum recommended
+// salt length in bytes.
+const MinSaltLength = 8
+
+// MaxUsernameLength represents the maximum allowed
+// username length in bytes.
+const MaxUsernameLength = math.MaxUint8
+
+// MaxPasswordLength represents the maximum allowed
+// password length in bytes to prevent DoS attacks.
+const MaxPasswordLength = 1024
+
+// NewSalt returns a new random salt of the default length
 // using rand.Reader.
 func NewSalt() []byte {
 	return randomKey(SaltLength)
+}
+
+// NewSaltWithLength returns a new random salt of the specified
+// length using rand.Reader. The length should be at least
+// MinSaltLength (8 bytes), though the default SaltLength (12 bytes)
+// or 16 bytes is recommended for better security.
+func NewSaltWithLength(length int) []byte {
+	if length < MinSaltLength {
+		length = MinSaltLength
+	}
+	return randomKey(length)
 }
 
 // computeM1 computes the value of the client proof M1.
@@ -172,7 +196,7 @@ func computeLittleU(params *Params, A, B *big.Int) (*big.Int, error) {
 //
 //	b = random()
 //	B = k*v + g^b % N
-func newServerKeyPair(params *Params, k, v *big.Int) (b *big.Int, B *big.Int) {
+func newServerKeyPair(params *Params, k, v *big.Int) (b, B *big.Int) {
 	size := params.Group.ExponentSize
 	if params.Group.ExponentSize < minEphemeralKeySize {
 		size = minEphemeralKeySize
@@ -202,7 +226,7 @@ func newServerKeyPair(params *Params, k, v *big.Int) (b *big.Int, B *big.Int) {
 //
 //	a = random()
 //	A = g^a % N
-func newClientKeyPair(params *Params) (a *big.Int, A *big.Int) {
+func newClientKeyPair(params *Params) (a, A *big.Int) {
 	size := params.Group.ExponentSize
 	if params.Group.ExponentSize < minEphemeralKeySize {
 		size = minEphemeralKeySize
@@ -218,7 +242,8 @@ func newClientKeyPair(params *Params) (a *big.Int, A *big.Int) {
 // public ephemeral key for the given params.
 func isValidEphemeralKey(params *Params, i *big.Int) bool {
 	r := new(big.Int)
-	if r.Mod(i, params.Group.N); r.Sign() == 0 {
+	r.Mod(i, params.Group.N)
+	if r.Sign() == 0 {
 		return false
 	}
 

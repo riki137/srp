@@ -35,7 +35,9 @@ func TestServerReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.SetA(A.Bytes())
+	if err := s.SetA(A.Bytes()); err != nil {
+		t.Fatal(err)
+	}
 
 	M1, err := computeM1(params, I, salt.Bytes(), A, s.xB, s.xK)
 	if err != nil {
@@ -49,8 +51,10 @@ func TestServerReset(t *testing.T) {
 		t.Fatal("expected M1 to be verified")
 	}
 
-	s.Reset(params, string(I), salt.Bytes(), v.Bytes())
-	if _, err := s.CheckM1(M1.Bytes()); err != ErrServerNoReady {
+	if err := s.Reset(params, string(I), salt.Bytes(), v.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CheckM1(M1.Bytes()); err != ErrServerNotReady {
 		t.Fatal("expected server to not be ready")
 	}
 	if s.verifiedM1 {

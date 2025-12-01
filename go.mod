@@ -1,5 +1,5 @@
-module code.posterity.life/srp/v2
+module mz.attahri.com/code/srp/v3
 
-go 1.20
+go 1.24.0
 
-require golang.org/x/text v0.5.0
+require golang.org/x/text v0.31.0

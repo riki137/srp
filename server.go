@@ -3,12 +3,13 @@ package srp
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math/big"
 )
 
-// ErrServerNoReady is returned when the server
+// ErrServerNotReady is returned when the server
 // is not ready for the invoked action.
-var ErrServerNoReady = errors.New("client's public ephemeral key (A) must be set first")
+var ErrServerNotReady = errors.New("client's public ephemeral key (A) must be set first")
 
 // serverState holds information that allows
 // a server instance to be restored.
@@ -52,24 +53,27 @@ func (s *Server) SetA(public []byte) error {
 
 	u, err := computeLittleU(s.params, A, s.xB)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'u' value: %w", err)
+	}
+	if u.Cmp(bigZero) == 0 {
+		return errors.New("invalid u value")
 	}
 
 	S, err := computeServerS(s.params, v, u, A, s.b)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 's' value: %w", err)
 	}
 
 	K := s.params.hashBytes(S.Bytes())
 
 	M1, err := computeM1(s.params, username, salt, A, s.xB, K)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'M1' value: %w", err)
 	}
 
 	M2, err := computeM2(s.params, A, M1, K)
 	if err != nil {
-		return err
+		return fmt.Errorf("error computing 'M2' value: %w", err)
 	}
 
 	s.xA = A
@@ -92,7 +96,7 @@ func (s *Server) CheckM1(M1 []byte) (bool, error) {
 	}
 
 	if s.m1 == nil {
-		return false, ErrServerNoReady
+		return false, ErrServerNotReady
 	}
 
 	if checkProof(s.m1.Bytes(), M1) {
@@ -115,7 +119,7 @@ func (s *Server) ComputeM2() ([]byte, error) {
 		return nil, s.err
 	}
 	if s.m2 == nil {
-		return nil, ErrServerNoReady
+		return nil, ErrServerNotReady
 	}
 	if !s.verifiedM1 {
 		return nil, errors.New("client must show their proof first")
@@ -133,7 +137,7 @@ func (s *Server) SessionKey() ([]byte, error) {
 		return nil, s.err
 	}
 	if s.xK == nil {
-		return nil, ErrServerNoReady
+		return nil, ErrServerNotReady
 	}
 
 	return s.xK, nil
@@ -164,7 +168,7 @@ func (s *Server) MarshalJSON() ([]byte, error) {
 func (s *Server) UnmarshalJSON(data []byte) error {
 	state := &serverState{}
 	if err := json.Unmarshal(data, state); err != nil {
-		return err
+		return fmt.Errorf("error encoding server state: %w", err)
 	}
 
 	s.triplet = nil
@@ -192,6 +196,14 @@ func (s *Server) UnmarshalJSON(data []byte) error {
 
 // Save encodes the current state of s in a JSON object.
 // Use [RestoreServer] to restore a previously saved state.
+//
+// WARNING: The returned state contains sensitive cryptographic
+// material including the user's verifier. It MUST be:
+//   - Encrypted before storage or transmission
+//   - Protected with appropriate access controls
+//   - Stored securely (e.g., encrypted database, secure session store)
+//   - Never logged or exposed in error messages
+//   - Treated with the same care as password hashes
 func (s *Server) Save() ([]byte, error) {
 	return s.MarshalJSON()
 }
@@ -210,12 +222,30 @@ func RestoreServer(params *Params, state []byte) (*Server, error) {
 
 // Reset resets s to its initial state.
 func (s *Server) Reset(params *Params, username string, salt, verifier []byte) error {
-	k, err := computeLittleK(params)
-	if err != nil {
-		return err
+	if username == "" {
+		return errors.New("username cannot be empty")
+	}
+	if len(username) > MaxUsernameLength {
+		return fmt.Errorf("username exceeds maximum length of %d bytes", MaxUsernameLength)
+	}
+	if len(salt) < MinSaltLength {
+		return fmt.Errorf("salt must be at least %d bytes", MinSaltLength)
+	}
+	if len(verifier) == 0 {
+		return errors.New("verifier cannot be empty")
 	}
 
-	s.triplet = NewTriplet(NFKD(username), salt, verifier)
+	k, err := computeLittleK(params)
+	if err != nil {
+		return fmt.Errorf("error computing 'k' value: %w", err)
+	}
+
+	triplet, err := NewTriplet(NFKD(username), salt, verifier)
+	if err != nil {
+		return fmt.Errorf("error creating triplet: %w", err)
+	}
+
+	s.triplet = triplet
 	s.xA = nil
 	s.b, s.xB = newServerKeyPair(params, k, new(big.Int).SetBytes(verifier))
 	s.m1 = nil
@@ -232,5 +262,6 @@ func (s *Server) Reset(params *Params, username string, salt, verifier []byte) e
 // NewServer returns a new SRP server instance.
 func NewServer(params *Params, username string, salt, verifier []byte) (*Server, error) {
 	s := &Server{}
-	return s, s.Reset(params, username, salt, verifier)
+	err := s.Reset(params, username, salt, verifier)
+	return s, err
 }

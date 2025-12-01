@@ -347,7 +347,10 @@ func TestSessionProofOrder(t *testing.T) {
 func TestNewSalt(t *testing.T) {
 	b := NewSalt()
 	if len(b) != SaltLength {
-		t.Fatal("invalid length")
+		t.Fatalf("invalid length: got %d, want %d", len(b), SaltLength)
+	}
+	if len(b) != 16 {
+		t.Fatal("SaltLength should be 16")
 	}
 }
 
@@ -360,7 +363,7 @@ func Receive() []byte {
 }
 
 // SendEncrypted is a nop used for examples.
-func SendEncrypted(key, data []byte) {}
+func SendEncrypted(_, _ []byte) {}
 
 // Query is a nop used for examples.
 func Query(any) Triplet { return nil }
@@ -435,7 +438,7 @@ func ExampleClient() {
 func ExampleServer() {
 	// Load the user's Triplet from the persistent
 	// storage.
-	var user Triplet = Query("alice@example.com")
+	user := Query("alice@example.com")
 
 	// Create a server, specifying the same params used on the client.
 	server, err := NewServer(params, user.Username(), user.Salt(), user.Verifier())
