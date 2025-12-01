@@ -162,7 +162,9 @@ describe("Server", () => {
         testSalt,
       )
       const server = await Server.fromTriplet(testParams, triplet)
-      expect(() => server.M2).toThrow("client's proof M1 must be verified first")
+      expect(() => server.M2).toThrow(
+        "client's proof M1 must be verified first",
+      )
     })
   })
 

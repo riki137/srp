@@ -33,7 +33,6 @@ import {
   computeM2,
   concatUint8Array,
   bigintToUint8Array,
-  Uint8ArrayToBigint,
   type Params,
 } from "./srp"
 import { RFC5054KDF } from "./params"
@@ -53,7 +52,7 @@ const rfc5054Params: Params = {
 function makeParams(group: Group, hashAlgo: string): Params {
   return {
     name: `${group.id}-${hashAlgo}`,
-    group,
+    group: group,
     hash: async (...inputs: Uint8Array[]) => {
       const data = concatUint8Array(...inputs)
       return new Uint8Array(await crypto.subtle.digest(hashAlgo, data))

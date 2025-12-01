@@ -86,8 +86,13 @@ export class Server {
 
     // If A was set, restore the session state
     if (state.A) {
+      // Pad hex string to even length to avoid dropping the last nibble
+      let hex = state.A
+      if (hex.length % 2 === 1) {
+        hex = "0" + hex
+      }
       const ABytes = new Uint8Array(
-        state.A.match(/.{2}/g)!.map((h) => parseInt(h, 16)),
+        hex.match(/.{2}/g)!.map((h) => parseInt(h, 16)),
       )
       await server.setA(ABytes)
       // Restore verifiedM1 after setA (which resets it)

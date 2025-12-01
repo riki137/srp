@@ -7,7 +7,6 @@ import {
   computeServerS,
   computeVerifier,
   Uint8ArrayToBigint,
-  bigintToUint8Array,
   concatUint8Array,
   type Params,
 } from "./index"
@@ -135,13 +134,7 @@ describe("RFC 5054 Appendix B Test Vectors", () => {
   })
 
   it("computes correct server S value", () => {
-    const S = computeServerS(
-      rfc5054Params,
-      expectedV,
-      expectedU,
-      expectedA,
-      b,
-    )
+    const S = computeServerS(rfc5054Params, expectedV, expectedU, expectedA, b)
     expect(S).toBe(expectedS)
   })
 

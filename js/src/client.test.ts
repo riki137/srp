@@ -110,7 +110,9 @@ describe("Client", () => {
         "password123",
         testSalt,
       )
-      expect(() => client.M1).toThrow("server's ephemeral key B must be set first")
+      expect(() => client.M1).toThrow(
+        "server's ephemeral key B must be set first",
+      )
     })
   })
 

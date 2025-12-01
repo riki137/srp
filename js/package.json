@@ -1,6 +1,6 @@
 {
   "name": "@mzattahri/srp",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": false,
   "description": "RFC-compliant SRP client/server implementation.",
   "keywords": [
