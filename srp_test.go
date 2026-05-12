@@ -255,6 +255,22 @@ func TestClientSetB(t *testing.T) {
 	assertNotNil(t, "c.xK", c.xK)
 }
 
+func TestClientSetBRejectsInvalidLength(t *testing.T) {
+	c, err := NewClient(params, string(I), string(P), salt.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetB(nil); err == nil {
+		t.Fatal("expected SetB to reject nil input")
+	}
+	if err := c.SetB([]byte{}); err == nil {
+		t.Fatal("expected SetB to reject empty input")
+	}
+	if err := c.SetB(make([]byte, 2*1024*1024)); err == nil {
+		t.Fatal("expected SetB to reject oversized input")
+	}
+}
+
 func TestCheckM1(t *testing.T) {
 	M1, err := computeM1(params, I, salt.Bytes(), A, B, K)
 	if err != nil {

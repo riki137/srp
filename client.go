@@ -28,6 +28,9 @@ type Client struct {
 
 // SetB configures the server's public ephemeral key (B).
 func (c *Client) SetB(public []byte) error {
+	if len(public) == 0 || len(public) > maxPublicKeyBytes {
+		return errors.New("invalid public ephemeral key length")
+	}
 	B := new(big.Int).SetBytes(public)
 	if !isValidEphemeralKey(c.params, B) {
 		return errors.New("invalid public exponent")

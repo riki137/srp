@@ -40,6 +40,9 @@ type Server struct {
 // SetA configures the public ephemeral key
 // (B) of this server.
 func (s *Server) SetA(public []byte) error {
+	if len(public) == 0 || len(public) > maxPublicKeyBytes {
+		return errors.New("invalid public ephemeral key length")
+	}
 	A := new(big.Int).SetBytes(public)
 	if !isValidEphemeralKey(s.params, A) {
 		return errors.New("invalid public exponent")
@@ -210,6 +213,13 @@ func (s *Server) Save() ([]byte, error) {
 
 // RestoreServer restores a server from a previous state obtained
 // with [Server.Save].
+//
+// The restored state is validated to defend against tampered or
+// malformed inputs: the embedded verifier must be present and in the
+// range (1, N); the private and public ephemeral keys must be non-zero
+// and, in the case of B, a valid public ephemeral. Callers are still
+// expected to encrypt the state at rest as documented in [Server.Save];
+// these checks are a defense-in-depth measure.
 func RestoreServer(params *Params, state []byte) (*Server, error) {
 	s := &Server{
 		params: params,
@@ -217,7 +227,35 @@ func RestoreServer(params *Params, state []byte) (*Server, error) {
 	if err := json.Unmarshal(state, s); err != nil {
 		return nil, err
 	}
+	if err := s.validateRestored(); err != nil {
+		return nil, err
+	}
 	return s, nil
+}
+
+// validateRestored sanity-checks a server that has been deserialized
+// from an external state blob. It rejects values that would allow an
+// attacker who tampered with the serialized state to coerce the server
+// into a known cryptographic position (e.g. v = 0 makes K = H(0)).
+func (s *Server) validateRestored() error {
+	if s.params == nil || s.params.Group == nil {
+		return errors.New("invalid server state: missing params")
+	}
+	verifier := s.triplet.Verifier()
+	if len(verifier) == 0 {
+		return errors.New("invalid server state: missing verifier")
+	}
+	v := new(big.Int).SetBytes(verifier)
+	if v.Cmp(bigOne) <= 0 || v.Cmp(s.params.Group.N) >= 0 {
+		return errors.New("invalid server state: verifier out of range")
+	}
+	if s.b == nil || s.b.Sign() == 0 {
+		return errors.New("invalid server state: missing b")
+	}
+	if s.xB == nil || !isValidEphemeralKey(s.params, s.xB) {
+		return errors.New("invalid server state: invalid B")
+	}
+	return nil
 }
 
 // Reset resets s to its initial state.

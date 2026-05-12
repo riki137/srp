@@ -39,6 +39,13 @@ const MaxUsernameLength = math.MaxUint8
 // password length in bytes to prevent DoS attacks.
 const MaxPasswordLength = 1024
 
+// maxPublicKeyBytes is the upper bound on the byte length of a peer's
+// public ephemeral key (A or B). It is sized for the largest RFC 5054
+// group supported (8192 bits = 1024 bytes). Inputs above this length
+// are rejected before any big.Int allocation to defeat trivial DoS
+// attempts that submit multi-megabyte payloads.
+const maxPublicKeyBytes = 1024
+
 // NewSalt returns a new random salt of the default length
 // using rand.Reader.
 func NewSalt() []byte {
